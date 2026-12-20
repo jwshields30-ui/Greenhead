@@ -55,6 +55,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedSpotId = MutableStateFlow<Long?>(null)
     val selectedSpotId = _selectedSpotId.asStateFlow()
 
+    private val _learnTab = MutableStateFlow(0)
+    val learnTab = _learnTab.asStateFlow()
+    fun setLearnTab(i: Int) { _learnTab.value = i }
+
+    private val _guideSpecies = MutableStateFlow<String?>(null)
+    val guideSpecies = _guideSpecies.asStateFlow()
+    fun openGuide(name: String?) { _guideSpecies.value = name }
+
     private val _forecast = MutableStateFlow<ForecastState>(ForecastState.Idle)
     val forecast = _forecast.asStateFlow()
 

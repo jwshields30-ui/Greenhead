@@ -107,8 +107,17 @@ class ScreenshotTest {
             compose.waitUntil(5_000) { compose.onAllNodesWithText("Mallard", substring = true).fetchSemanticsNodes().isNotEmpty() }
             compose.onRoot().captureRoboImage("screens/6_game_bag.png")
 
+            compose.onNodeWithText("Bird ID").performClick()
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("screens/7_photo_id.png")
+            compose.onNodeWithText("Species").performClick()
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("screens/8_species_list.png")
+            compose.onNodeWithText("Gadwall").performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("Don't confuse with").fetchSemanticsNodes().isNotEmpty() }
+            compose.onRoot().captureRoboImage("screens/8b_species_detail.png")
             compose.onNodeWithText("Regs").performClick()
-            compose.onRoot().captureRoboImage("screens/7_regs.png")
+            compose.onRoot().captureRoboImage("screens/10_regs.png")
         }
     }
 }

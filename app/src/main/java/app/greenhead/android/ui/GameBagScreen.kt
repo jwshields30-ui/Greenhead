@@ -178,10 +178,13 @@ fun LogBirdDialog(
     countAsBaggedDefault: Boolean,
     onDismiss: () -> Unit,
     onSave: (Harvest, Boolean) -> Unit,
+    initialSpecies: String? = null,
+    initialSex: Sex = Sex.DRAKE,
+    initialBand: String = "",
 ) {
-    var species by remember { mutableStateOf(SpeciesCatalog.all.first().name) }
-    var sex by remember { mutableStateOf(Sex.DRAKE) }
-    var band by remember { mutableStateOf("") }
+    var species by remember { mutableStateOf(initialSpecies ?: SpeciesCatalog.all.first().name) }
+    var sex by remember { mutableStateOf(initialSex) }
+    var band by remember { mutableStateOf(initialBand) }
     var where by remember { mutableStateOf(spotName) }
     var notes by remember { mutableStateOf("") }
     var countIt by remember { mutableStateOf(countAsBaggedDefault) }

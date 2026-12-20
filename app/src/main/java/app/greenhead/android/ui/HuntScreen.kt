@@ -40,7 +40,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 @Composable
-fun HuntScreen(vm: AppViewModel, onMarkFall: () -> Unit) {
+fun HuntScreen(vm: AppViewModel, onMarkFall: () -> Unit, onIdBird: () -> Unit) {
     val hunt by vm.activeHunt.collectAsStateWithLifecycle()
     val spots by vm.spots.collectAsStateWithLifecycle()
     val hunts by vm.hunts.collectAsStateWithLifecycle()
@@ -77,6 +77,7 @@ fun HuntScreen(vm: AppViewModel, onMarkFall: () -> Unit) {
                 onEnd = { vm.endHunt(h) },
                 onMarkFall = onMarkFall,
                 onLogBird = { logging = true },
+                onIdBird = onIdBird,
             )
         }
     }
@@ -129,6 +130,7 @@ private fun ActiveHunt(
     onEnd: () -> Unit,
     onMarkFall: () -> Unit,
     onLogBird: () -> Unit,
+    onIdBird: () -> Unit,
 ) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -185,6 +187,7 @@ private fun ActiveHunt(
         }
         FilledTonalButton(onClick = onLogBird, modifier = Modifier.weight(1f)) { Text("Log a bird") }
     }
+    FilledTonalButton(onClick = onIdBird, modifier = Modifier.fillMaxWidth()) { Text("ID a bird from a photo") }
     OutlinedButton(onClick = onEnd, modifier = Modifier.fillMaxWidth()) { Text("End hunt") }
 }
 

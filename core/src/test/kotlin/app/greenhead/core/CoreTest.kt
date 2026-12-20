@@ -119,3 +119,11 @@ class ParseTest {
         assertEquals("2008-09", SpeciesCatalog.seasonLabel(LocalDate.of(2008, 10, 1)))
     }
 }
+
+class GuideTest {
+    @Test fun everySpeciesHasAGuide() {
+        val missing = SpeciesCatalog.all.map { it.name }.filter { SpeciesGuides.forName(it) == null }
+        assertTrue(missing.isEmpty(), "missing guides: $missing")
+        assertEquals(SpeciesCatalog.all.size, SpeciesGuides.all.size)
+    }
+}

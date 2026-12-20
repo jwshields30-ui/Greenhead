@@ -10,8 +10,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Backpack
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.WbTwilight
@@ -45,7 +45,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
     SPOTS("spots", "Spots", Icons.Filled.Place),
     HUNT("hunt", "Hunt", Icons.Filled.Timer),
     BAG("bag", "Game bag", Icons.Filled.Backpack),
-    LEARN("learn", "Regs", Icons.AutoMirrored.Filled.MenuBook),
+    LEARN("learn", "Bird ID", Icons.Filled.CameraAlt),
 }
 
 class MainActivity : ComponentActivity() {
@@ -96,10 +96,10 @@ private fun GreenheadRoot() {
         NavHost(nav, startDestination = Tab.FORECAST.route, modifier = Modifier.padding(padding)) {
             composable(Tab.FORECAST.route) { ForecastScreen(vm, onAddSpot = { go(Tab.SPOTS.route) }) }
             composable(Tab.SPOTS.route) { SpotsScreen(vm, onOpenForecast = { go(Tab.FORECAST.route) }) }
-            composable(Tab.HUNT.route) { HuntScreen(vm, onMarkFall = { nav.navigate("fall") }) }
+            composable(Tab.HUNT.route) { HuntScreen(vm, onMarkFall = { nav.navigate("fall") }, onIdBird = { vm.setLearnTab(0); go(Tab.LEARN.route) }) }
             composable("fall") { MarkFallScreen(vm, onBack = { nav.popBackStack() }) }
             composable(Tab.BAG.route) { GameBagScreen(vm) }
-            composable(Tab.LEARN.route) { LearnScreen() }
+            composable(Tab.LEARN.route) { LearnScreen(vm) }
         }
     }
 }
