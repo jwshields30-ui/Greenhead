@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Greenhead" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#FF14331F</item>
+        <item name="android:windowBackground">#FF101712</item>
+    </style>
+</resources>

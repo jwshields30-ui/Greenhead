@@ -1,0 +1,114 @@
+package app.greenhead.android
+
+import android.Manifest
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.greenhead.android.data.Spot
+import app.greenhead.android.data.WeatherCache
+import app.greenhead.core.HuntingPressure
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+import kotlin.math.sin
+
+/**
+ * Drives the real app through each tab with seeded data and saves screenshots to
+ * app/build/outputs/roborazzi. Run: ./gradlew :app:testDebugUnitTest
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    private val lat = 38.70
+    private val lon = -90.40
+
+    private fun syntheticForecast(): String {
+        val zone = ZoneId.of("America/Chicago")
+        val start = LocalDate.now(zone).minusDays(1).atStartOfDay()
+        val n = 24 * 9
+        val times = (0 until n).map { "\"${start.plusHours(it.toLong())}\"" }
+        // A cold front arrives on day 3: temps drop, pressure jumps, wind swings NW.
+        fun temp(i: Int) = (if (i < 24 * 3) 52.0 else 31.0) + 8 * sin((i % 24 - 9) / 24.0 * 2 * Math.PI)
+        fun pressure(i: Int) = if (i < 24 * 3) 1012.0 - i * 0.12 else 1004.0 + (i - 72) * 0.15
+        fun wind(i: Int) = if (i < 24 * 3) 5.0 + (i % 5) else 14.0 + (i % 4)
+        fun dir(i: Int) = if (i < 24 * 3) 190.0 else 320.0
+        fun cloud(i: Int) = if (i in 60..110) 90.0 else 15.0
+        fun list(f: (Int) -> Double) = (0 until n).joinToString(",") { String.format(Locale.US, "%.2f", f(it)) }
+        return """{"timezone":"America/Chicago","hourly":{"time":[${times.joinToString(",")}],
+            "temperature_2m":[${list(::temp)}],"pressure_msl":[${list(::pressure)}],
+            "wind_speed_10m":[${list(::wind)}],"wind_direction_10m":[${list(::dir)}],
+            "precipitation":[${list { if (it in 70..74) 0.05 else 0.0 }}],"cloud_cover":[${list(::cloud)}]}}"""
+    }
+
+    @Test
+    fun walkThroughApp() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Chicago"))
+        val app = ApplicationProvider.getApplicationContext<GreenheadApp>()
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+        runBlocking {
+            app.db.spots().insert(Spot(name = "North Slough Blind", lat = lat, lon = lon, facingDeg = 135.0, pressure = HuntingPressure.MEDIUM))
+            app.db.spots().insert(Spot(name = "Corn Stubble Layout", lat = lat + 0.05, lon = lon + 0.05, facingDeg = 90.0))
+            listOf(lat to lon, lat + 0.05 to lon + 0.05).forEach { (a, b) ->
+                app.db.weather().put(WeatherCache(String.format(Locale.US, "%.2f,%.2f", a, b), syntheticForecast(), System.currentTimeMillis()))
+            }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Right now", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onRoot().captureRoboImage("screens/1_forecast.png")
+            compose.onAllNodesWithText("Morning").onFirst().performClick()
+            compose.onRoot().captureRoboImage("screens/2_forecast_reasons.png")
+
+            compose.onNodeWithText("Spots").performClick()
+            compose.onAllNodesWithText("Show").onFirst().performClick()
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("screens/3_spots.png")
+
+            compose.onNodeWithText("Hunt").performClick()
+            compose.onNodeWithText("Start hunt").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText("Bag check")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithText("+")[0].performClick()
+            compose.onAllNodesWithText("+")[0].performClick()
+            compose.onAllNodesWithText("+")[1].performClick()
+            compose.onAllNodesWithText("+")[2].performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("1 of 6 bagged").fetchSemanticsNodes().isNotEmpty() }
+            compose.onRoot().captureRoboImage("screens/4_hunt.png")
+
+            // A focused text field's blinking cursor never lets Compose go idle, so drive the clock by hand here.
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithText("Log a bird").performClick()
+            compose.mainClock.advanceTimeBy(1_000)
+            compose.onRoot().captureRoboImage("screens/4b_log_bird.png")
+            compose.onNodeWithText("Save").performClick()
+            compose.mainClock.advanceTimeBy(1_000)
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            compose.onNodeWithText("Mark the fall").performClick()
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("screens/5_mark_fall.png")
+            compose.onNodeWithText("Done").performClick()
+
+            compose.onNodeWithText("Game bag").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Mallard", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onRoot().captureRoboImage("screens/6_game_bag.png")
+
+            compose.onNodeWithText("Regs").performClick()
+            compose.onRoot().captureRoboImage("screens/7_regs.png")
+        }
+    }
+}

@@ -1,0 +1,129 @@
+package app.greenhead.android.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.greenhead.android.GreenheadApp
+import app.greenhead.android.data.FallMark
+import app.greenhead.android.data.Harvest
+import app.greenhead.android.data.Hunt
+import app.greenhead.android.data.Spot
+import app.greenhead.android.data.Tally
+import app.greenhead.android.data.tally
+import app.greenhead.android.hunt.HuntNotifier
+import app.greenhead.core.HourlyWeather
+import app.greenhead.core.HuntScorer
+import app.greenhead.core.LatLon
+import app.greenhead.core.SessionScore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+sealed interface ForecastState {
+    data object Idle : ForecastState
+    data object Loading : ForecastState
+    data class Ready(
+        val scores: List<SessionScore>,
+        val now: HourlyWeather?,
+        val fetchedAt: Long,
+        val fromCache: Boolean,
+        val zone: ZoneId,
+    ) : ForecastState
+    data class Failed(val message: String) : ForecastState
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application as GreenheadApp
+    private val db = app.db
+
+    val spots: StateFlow<List<Spot>> = db.spots().all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val activeHunt: StateFlow<Hunt?> = db.hunts().active().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val hunts: StateFlow<List<Hunt>> = db.hunts().all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val harvests: StateFlow<List<Harvest>> = db.harvests().all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val fallMarks: StateFlow<List<FallMark>> = activeHunt
+        .flatMapLatest { db.fallMarks().forHunt(it?.id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _selectedSpotId = MutableStateFlow<Long?>(null)
+    val selectedSpotId = _selectedSpotId.asStateFlow()
+
+    private val _forecast = MutableStateFlow<ForecastState>(ForecastState.Idle)
+    val forecast = _forecast.asStateFlow()
+
+    fun selectSpot(id: Long?) {
+        _selectedSpotId.value = id
+    }
+
+    fun loadForecast(spot: Spot, force: Boolean = false) = viewModelScope.launch {
+        _forecast.value = ForecastState.Loading
+        _forecast.value = try {
+            val result = app.weather.forecast(spot.latLon, maxAgeMs = if (force) 0 else 30 * 60 * 1000L)
+            val f = result.forecast
+            ForecastState.Ready(
+                scores = HuntScorer.scoreWeek(f, spot.latLon, spot.quarry, spot.pressure),
+                now = f.at(LocalDateTime.now(f.zone)),
+                fetchedAt = result.fetchedAt,
+                fromCache = result.fromCache,
+                zone = f.zone,
+            )
+        } catch (e: Exception) {
+            ForecastState.Failed(e.message ?: "Couldn't load the forecast")
+        }
+    }
+
+    fun saveSpot(spot: Spot) = viewModelScope.launch {
+        if (spot.id == 0L) _selectedSpotId.value = db.spots().insert(spot) else db.spots().update(spot)
+    }
+
+    fun deleteSpot(id: Long) = viewModelScope.launch {
+        db.spots().delete(id)
+        if (_selectedSpotId.value == id) _selectedSpotId.value = null
+    }
+
+    fun startHunt(spot: Spot?, here: LatLon?, dailyLimit: Int) = viewModelScope.launch {
+        val loc = spot?.latLon ?: here ?: LatLon(0.0, 0.0)
+        val hunt = Hunt(
+            spotId = spot?.id,
+            spotName = spot?.name ?: "Quick hunt",
+            lat = loc.lat,
+            lon = loc.lon,
+            startedAt = System.currentTimeMillis(),
+            dailyLimit = dailyLimit,
+        )
+        val id = db.hunts().insert(hunt)
+        HuntNotifier.show(app, hunt.copy(id = id))
+    }
+
+    fun tally(hunt: Hunt, what: Tally, delta: Int) = viewModelScope.launch {
+        db.hunts().tally(hunt.id, what, delta)
+        db.hunts().activeNow()?.let { HuntNotifier.show(app, it) }
+    }
+
+    fun endHunt(hunt: Hunt) = viewModelScope.launch {
+        db.hunts().update(hunt.copy(endedAt = System.currentTimeMillis()))
+        HuntNotifier.cancel(app)
+    }
+
+    fun logHarvest(harvest: Harvest, countAsBagged: Boolean) = viewModelScope.launch {
+        db.harvests().insert(harvest)
+        val hunt = activeHunt.value
+        if (countAsBagged && hunt != null) tally(hunt, Tally.BAGGED, 1)
+    }
+
+    fun deleteHarvest(id: Long) = viewModelScope.launch { db.harvests().delete(id) }
+
+    fun markFall(point: LatLon) = viewModelScope.launch {
+        db.fallMarks().insert(FallMark(huntId = activeHunt.value?.id, lat = point.lat, lon = point.lon, createdAt = System.currentTimeMillis()))
+    }
+
+    fun setFound(mark: FallMark, found: Boolean) = viewModelScope.launch { db.fallMarks().setFound(mark.id, found) }
+    fun deleteMark(mark: FallMark) = viewModelScope.launch { db.fallMarks().delete(mark.id) }
+}

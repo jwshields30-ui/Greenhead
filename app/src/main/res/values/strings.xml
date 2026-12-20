@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Greenhead</string>
+    <string name="hunt_channel_name">Active hunt</string>
+    <string name="hunt_channel_desc">Hunt timer, legal light and bird counts on your lock screen</string>
+</resources>
