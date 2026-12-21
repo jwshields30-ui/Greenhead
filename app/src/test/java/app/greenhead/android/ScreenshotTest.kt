@@ -1,7 +1,9 @@
 package app.greenhead.android
 
 import android.Manifest
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -56,6 +58,26 @@ class ScreenshotTest {
             "precipitation":[${list { if (it in 70..74) 0.05 else 0.0 }}],"cloud_cover":[${list(::cloud)}]}}"""
     }
 
+    /** Daily weather up the flyway: a cold blast with snow reaches the northern points in two days. */
+    private fun syntheticFlyway(): String {
+        val zone = ZoneId.of("America/Chicago")
+        val days = (0 until 9).map { LocalDate.now(zone).minusDays(1).plusDays(it.toLong()) }
+        val locs = app.greenhead.core.MigrationRadar.SAMPLE_MILES.map { miles ->
+            val cold = miles / 900.0
+            fun minF(d: Int) = if (d >= 3) 30 - 18 * cold else 40 - 6 * cold
+            fun maxF(d: Int) = if (d >= 3) 40 - 20 * cold else 55 - 5 * cold
+            fun snow(d: Int) = if (d == 3 && miles >= 400) 2.5 else if (d == 4 && miles >= 600) 0.6 else 0.0
+            fun dir(d: Int) = if (d in 3..4) 330.0 else 200.0
+            fun wind(d: Int) = if (d in 3..4) 20.0 else 8.0
+            fun list(f: (Int) -> Double) = days.indices.joinToString(",") { String.format(Locale.US, "%.1f", f(it)) }
+            """{"daily":{"time":[${days.joinToString(",") { "\"$it\"" }}],
+              "temperature_2m_min":[${list(::minF)}],"temperature_2m_max":[${list(::maxF)}],
+              "snowfall_sum":[${list(::snow)}],"wind_direction_10m_dominant":[${list(::dir)}],
+              "wind_speed_10m_max":[${list(::wind)}]}}"""
+        }
+        return "[" + locs.joinToString(",") + "]"
+    }
+
     @Test
     fun walkThroughApp() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Chicago"))
@@ -66,11 +88,18 @@ class ScreenshotTest {
             app.db.spots().insert(Spot(name = "Corn Stubble Layout", lat = lat + 0.05, lon = lon + 0.05, facingDeg = 90.0))
             listOf(lat to lon, lat + 0.05 to lon + 0.05).forEach { (a, b) ->
                 app.db.weather().put(WeatherCache(String.format(Locale.US, "%.2f,%.2f", a, b), syntheticForecast(), System.currentTimeMillis()))
+                app.db.weather().put(WeatherCache(String.format(Locale.US, "mig:%.2f,%.2f", a, b), syntheticFlyway(), System.currentTimeMillis()))
             }
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Right now", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Freeze line").fetchSemanticsNodes().isNotEmpty() }
             compose.onRoot().captureRoboImage("screens/1_forecast.png")
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Morning planner"))
+            compose.onRoot().captureRoboImage("screens/1b_ice_planner.png")
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Legal light"))
+            compose.onRoot().captureRoboImage("screens/1c_planner_times.png")
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Morning"))
             compose.onAllNodesWithText("Morning").onFirst().performClick()
             compose.onRoot().captureRoboImage("screens/2_forecast_reasons.png")
 

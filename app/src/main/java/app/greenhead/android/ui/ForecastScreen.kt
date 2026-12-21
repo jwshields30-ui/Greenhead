@@ -120,6 +120,9 @@ fun ForecastScreen(vm: AppViewModel, onAddSpot: () -> Unit) {
                         )
                     }
                 }
+                item { MigrationCard(vm, spot) }
+                item { IceCard(s.forecast, s.zone) }
+                item { MorningPlannerCard(vm, spot, s.zone) }
                 item { SectionTitle("${spot.quarry.label} forecast") }
                 items(s.scores.groupBy { it.date }.entries.toList(), key = { it.key.toString() }) { (date, sessions) ->
                     DayRow(date, sessions)

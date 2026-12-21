@@ -11,7 +11,13 @@ import app.greenhead.android.data.Spot
 import app.greenhead.android.data.Tally
 import app.greenhead.android.data.tally
 import app.greenhead.android.hunt.HuntNotifier
+import app.greenhead.core.Forecast
 import app.greenhead.core.HourlyWeather
+import app.greenhead.core.MigrationRadar
+import app.greenhead.core.PushDay
+import app.greenhead.android.alerts.PushAlerts
+import androidx.core.content.edit
+import java.time.LocalDate
 import app.greenhead.core.HuntScorer
 import app.greenhead.core.LatLon
 import app.greenhead.core.SessionScore
@@ -35,9 +41,19 @@ sealed interface ForecastState {
         val fetchedAt: Long,
         val fromCache: Boolean,
         val zone: ZoneId,
+        val forecast: Forecast,
     ) : ForecastState
     data class Failed(val message: String) : ForecastState
 }
+
+sealed interface MigrationState {
+    data object Loading : MigrationState
+    data class Ready(val days: List<PushDay>, val fetchedAt: Long, val fromCache: Boolean) : MigrationState
+    data class Failed(val message: String) : MigrationState
+}
+
+/** Per-spot inputs for the morning planner. */
+data class PlannerInputs(val driveMin: Int = 30, val walkMin: Int = 10, val decoys: Int = 24)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -81,10 +97,46 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 fetchedAt = result.fetchedAt,
                 fromCache = result.fromCache,
                 zone = f.zone,
+                forecast = f,
             )
         } catch (e: Exception) {
             ForecastState.Failed(e.message ?: "Couldn't load the forecast")
         }
+    }
+
+    private val _migration = MutableStateFlow<MigrationState>(MigrationState.Loading)
+    val migration = _migration.asStateFlow()
+
+    fun loadMigration(spot: Spot, force: Boolean = false) = viewModelScope.launch {
+        _migration.value = MigrationState.Loading
+        _migration.value = try {
+            val r = app.weather.migration(spot.latLon, maxAgeMs = if (force) 0 else 3 * 60 * 60 * 1000L)
+            MigrationState.Ready(MigrationRadar.pushForecast(r.points, LocalDate.now()), r.fetchedAt, r.fromCache)
+        } catch (e: Exception) {
+            MigrationState.Failed(e.message ?: "Couldn't load the migration radar")
+        }
+    }
+
+    private val _pushAlert = MutableStateFlow(PushAlerts.settings(app))
+    val pushAlert = _pushAlert.asStateFlow()
+
+    fun setPushAlert(spot: Spot, on: Boolean) {
+        if (on) PushAlerts.enable(app, spot.name, spot.latLon) else PushAlerts.disable(app)
+        _pushAlert.value = PushAlerts.settings(app)
+    }
+
+    private val plannerPrefs = app.getSharedPreferences("planner", android.content.Context.MODE_PRIVATE)
+
+    fun plannerInputs(spotId: Long) = PlannerInputs(
+        plannerPrefs.getInt("drive_$spotId", 30),
+        plannerPrefs.getInt("walk_$spotId", 10),
+        plannerPrefs.getInt("decoys_$spotId", 24),
+    )
+
+    fun savePlannerInputs(spotId: Long, p: PlannerInputs) = plannerPrefs.edit {
+        putInt("drive_$spotId", p.driveMin)
+        putInt("walk_$spotId", p.walkMin)
+        putInt("decoys_$spotId", p.decoys)
     }
 
     fun saveSpot(spot: Spot) = viewModelScope.launch {

@@ -3,6 +3,7 @@ package app.greenhead.android
 import android.app.Application
 import app.greenhead.android.data.GreenheadDatabase
 import app.greenhead.android.data.WeatherRepository
+import app.greenhead.android.alerts.PushAlerts
 import app.greenhead.android.hunt.HuntNotifier
 import org.osmdroid.config.Configuration
 
@@ -22,5 +23,6 @@ class GreenheadApp : Application() {
             osmdroidTileCache = cacheDir.resolve("osmdroid/tiles")
         }
         HuntNotifier.createChannel(this)
+        PushAlerts.createChannel(this)
     }
 }
