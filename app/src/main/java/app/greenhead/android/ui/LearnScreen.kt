@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Field tools tab, in this order. Index 0 (Photo ID) is opened from the Hunt screen. */
-val toolTabs = listOf("Photo ID", "Species", "Spread", "Shot lab", "Calls", "Regs")
+val toolTabs = listOf("Photo ID", "Species", "Spread", "Shot lab", "Calls", "Water", "Regs")
 
 @Composable
 fun LearnScreen(vm: AppViewModel) {
@@ -29,6 +29,7 @@ fun LearnScreen(vm: AppViewModel) {
             "Spread" -> SpreadStudioScreen()
             "Shot lab" -> ShotLabScreen()
             "Calls" -> CallCoachScreen()
+            "Water" -> FindWaterScreen(vm)
             else -> RegsScreen()
         }
     }

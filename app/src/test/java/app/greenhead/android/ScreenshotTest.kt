@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.greenhead.android.data.ScoutCount
 import app.greenhead.android.data.Spot
 import app.greenhead.android.data.WeatherCache
 import app.greenhead.core.HuntingPressure
@@ -79,17 +81,34 @@ class ScreenshotTest {
         return "[" + locs.joinToString(",") + "]"
     }
 
+    private fun syntheticWater() = """{"elements":[
+        {"type":"relation","id":1,"center":{"lat":38.95,"lon":-90.30},"tags":{"name":"Riverlands Migratory Bird Sanctuary","leisure":"nature_reserve","operator":"US Army Corps of Engineers"}},
+        {"type":"relation","id":2,"center":{"lat":39.05,"lon":-90.55},"tags":{"name":"Two Rivers National Wildlife Refuge","boundary":"protected_area","operator":"US Fish and Wildlife Service"}},
+        {"type":"way","id":3,"center":{"lat":38.70,"lon":-90.70},"tags":{"name":"Busch Memorial Conservation Area","boundary":"protected_area","operator":"Missouri Department of Conservation"}},
+        {"type":"way","id":4,"center":{"lat":38.98,"lon":-90.14},"tags":{"name":"Swan Lake Marsh","natural":"wetland"}},
+        {"type":"way","id":5,"center":{"lat":38.69,"lon":-90.47},"tags":{"name":"Creve Coeur Lake","natural":"water","water":"lake"}}
+    ]}"""
+
     @Test
     fun walkThroughApp() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Chicago"))
         val app = ApplicationProvider.getApplicationContext<GreenheadApp>()
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+        var slough = 0L
         runBlocking {
-            app.db.spots().insert(Spot(name = "North Slough Blind", lat = lat, lon = lon, facingDeg = 135.0, pressure = HuntingPressure.MEDIUM))
+            slough = app.db.spots().insert(Spot(name = "North Slough Blind", lat = lat, lon = lon, facingDeg = 135.0, pressure = HuntingPressure.MEDIUM))
             app.db.spots().insert(Spot(name = "Corn Stubble Layout", lat = lat + 0.05, lon = lon + 0.05, facingDeg = 90.0))
             listOf(lat to lon, lat + 0.05 to lon + 0.05).forEach { (a, b) ->
                 app.db.weather().put(WeatherCache(String.format(Locale.US, "%.2f,%.2f", a, b), syntheticForecast(), System.currentTimeMillis()))
+                app.db.weather().put(WeatherCache(String.format(Locale.US, "water:%.2f,%.2f", a, b), syntheticWater(), System.currentTimeMillis()))
                 app.db.weather().put(WeatherCache(String.format(Locale.US, "mig:%.2f,%.2f", a, b), syntheticFlyway(), System.currentTimeMillis()))
+            }
+        }
+        runBlocking {
+            val day = 24 * 60 * 60 * 1000L
+            val now = System.currentTimeMillis()
+            listOf(3 to 60, 2 to 140, 0 to 320).forEach { (ago, n) ->
+                app.db.scouting().insert(ScoutCount(spotId = slough, count = n, notes = if (ago == 0) "Mostly mallards, working the east pool" else "", takenAt = now - ago * day))
             }
         }
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -108,6 +127,8 @@ class ScreenshotTest {
             compose.onAllNodesWithText("Show").onFirst().performClick()
             compose.waitForIdle()
             compose.onRoot().captureRoboImage("screens/3_spots.png")
+            compose.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Mostly mallards", substring = true))
+            compose.onRoot().captureRoboImage("screens/3b_spot_counts.png")
 
             compose.onNodeWithText("Hunt").performClick()
             compose.onNodeWithText("Start hunt").performClick()
@@ -160,6 +181,10 @@ class ScreenshotTest {
             compose.onNodeWithText("Calls").performClick()
             compose.waitForIdle()
             compose.onRoot().captureRoboImage("screens/13_call_coach.png")
+            compose.onNodeWithText("Water").performClick()
+            compose.onNodeWithText("Search").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Directions").fetchSemanticsNodes().isNotEmpty() }
+            compose.onRoot().captureRoboImage("screens/14_find_water.png")
             compose.onNodeWithText("Regs").performClick()
             compose.onRoot().captureRoboImage("screens/10_regs.png")
         }

@@ -4,6 +4,9 @@ import app.greenhead.core.Forecast
 import app.greenhead.core.LatLon
 import app.greenhead.core.MigrationRadar
 import app.greenhead.core.NorthPoint
+import app.greenhead.core.WaterFinder
+import app.greenhead.core.WaterPlace
+import java.net.URLEncoder
 import app.greenhead.core.OpenMeteo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,6 +15,8 @@ import java.net.URL
 import java.util.Locale
 
 data class ForecastResult(val forecast: Forecast, val fetchedAt: Long, val fromCache: Boolean)
+
+data class WaterResult(val places: List<WaterPlace>, val fetchedAt: Long, val fromCache: Boolean)
 
 data class MigrationResult(val points: List<NorthPoint>, val fetchedAt: Long, val fromCache: Boolean)
 
@@ -52,6 +57,42 @@ class WeatherRepository(private val dao: WeatherDao) {
             MigrationResult(parsed, now, fromCache = false)
         } catch (e: Exception) {
             if (cached != null) MigrationResult(MigrationRadar.parse(cached.json, points), cached.fetchedAt, fromCache = true) else throw e
+        }
+    }
+
+    /** Refuges, wildlife areas, marshes, and lakes near [center], from OpenStreetMap. Cached for a week. */
+    suspend fun water(center: LatLon, maxAgeMs: Long = 7 * 24 * 60 * 60 * 1000L): WaterResult = withContext(Dispatchers.IO) {
+        val cacheKey = "water:" + key(center)
+        val cached = dao.get(cacheKey)
+        val now = System.currentTimeMillis()
+        if (cached != null && now - cached.fetchedAt < maxAgeMs) {
+            return@withContext WaterResult(WaterFinder.parse(cached.json, center), cached.fetchedAt, fromCache = true)
+        }
+        try {
+            val body = post(WaterFinder.ENDPOINT, "data=" + URLEncoder.encode(WaterFinder.query(center), "UTF-8"))
+            val parsed = WaterFinder.parse(body, center)
+            dao.put(WeatherCache(cacheKey, body, now))
+            WaterResult(parsed, now, fromCache = false)
+        } catch (e: Exception) {
+            if (cached != null) WaterResult(WaterFinder.parse(cached.json, center), cached.fetchedAt, fromCache = true) else throw e
+        }
+    }
+
+    private fun post(url: String, form: String): String {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 60_000
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.setRequestProperty("User-Agent", "Greenhead-Android")
+        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        try {
+            conn.outputStream.use { it.write(form.toByteArray()) }
+            if (conn.responseCode == 429 || conn.responseCode == 504) error("The map data service is busy. Try again in a minute.")
+            if (conn.responseCode !in 200..299) error("Map data service returned ${conn.responseCode}")
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
         }
     }
 

@@ -61,6 +61,8 @@ fun SpotsScreen(vm: AppViewModel, onOpenForecast: () -> Unit) {
     val selectedId by vm.selectedSpotId.collectAsStateWithLifecycle()
     val state by vm.forecast.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Spot?>(null) }
+    var counting by remember { mutableStateOf<Spot?>(null) }
+    val counts by vm.scoutCounts.collectAsStateWithLifecycle()
     var map by remember { mutableStateOf<MapView?>(null) }
     val selected = spots.firstOrNull { it.id == selectedId }
     val wind = (state as? ForecastState.Ready)?.now
@@ -177,10 +179,15 @@ fun SpotsScreen(vm: AppViewModel, onOpenForecast: () -> Unit) {
                         TextButton(onClick = { vm.selectSpot(s.id); onOpenForecast() }) { Text("Forecast") }
                         TextButton(onClick = { editing = s }) { Text("Edit") }
                     }
+                    ScoutRow(counts.filter { it.spotId == s.id }, onLog = { counting = s })
                 }
             }
             item { Box(Modifier.height(24.dp)) }
         }
+    }
+
+    counting?.let { spot ->
+        LogCountDialog(spot.name, onDismiss = { counting = null }, onSave = { n, notes -> vm.logCount(spot.id, n, notes); counting = null })
     }
 
     editing?.let { spot ->

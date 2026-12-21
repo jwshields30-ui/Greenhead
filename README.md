@@ -2,7 +2,7 @@
 
 A waterfowl hunting companion for Android. Built with Kotlin and Jetpack Compose.
 
-## Features (v0.2)
+## Features (v0.5)
 
 - **Hunt forecast**: a 1-10 score for each morning and evening over the next 7 days at each saved spot, from cold fronts, temperature swings, pressure, wind speed and direction, cloud cover, precipitation, freezes, and how hard the spot is hunted. Tap a score to see why.
 - **Spots and landing hole**: save blinds, layout fields, pits and boats on a map (long-press to add). Set which way the blind faces, and Greenhead uses the live wind to rate the setup and draw the suggested landing hole.
@@ -12,6 +12,14 @@ A waterfowl hunting companion for Android. Built with Kotlin and Jetpack Compose
 - **AI bird ID**: take or pick a photo and Claude names the species, sex, and age, lists the field marks it used and look-alikes, and reads a leg band number when it's legible. One tap logs the bird to your game bag. Needs your own Anthropic API key (Bird ID tab, Add key), stored only on the phone.
 - **Species ID guide**: field notes for all 34 ducks, geese, and coots in the app (size, drake, hen, in flight, voice, habitat, look-alikes), with freely licensed reference photos from Wikimedia Commons and a credit on each one.
 - **Regulations basics**: HIP, Duck Stamp, nontoxic shot, shooting hours, plugs and baiting, and band reporting, with links to official U.S. Fish & Wildlife Service pages.
+- **Migration radar**: a 0-10 push score for each of the next 7 days from freezes, snow, north winds, and temperature drops at 8 points up to 900 miles north of a spot, with the freeze and snow lines. Optional 6 PM alert when tomorrow scores 7 or higher.
+- **Ice watch**: tonight's chance that ponds and small water skim over.
+- **Morning planner**: works back from legal light using your drive, walk-in, and decoy count. Sets a phone alarm and shares the plan.
+- **Spread studio** (Tools): J-hook, U, landing strip, diver hook, timber hole, and field kill hole layouts drawn to scale with the landing hole, finishing line, and 20/30/40 yd range rings. Suggests a pattern and saves setups.
+- **Shot lab** (Tools): lead calculator for steel, bismuth, and TSS with pellet energy by distance, plus a choke and load guide.
+- **Call coach** (Tools): scores the rhythm of hail, greeting, comeback, feed chuckle, and lonesome hen calls from the mic. Audio is analyzed in memory and never saved.
+- **Find water** (Tools): refuges, wildlife areas, marshes, and lakes within 45 miles from OpenStreetMap, with directions, share, and save as a spot.
+- **Scouting counts**: log how many birds are using each spot and see the trend.
 - **Works offline**: everything is stored on the phone, and the last forecast for each spot is kept for when there's no signal.
 
 Weather data comes from [Open-Meteo](https://open-meteo.com) (free, no key). Maps use OpenStreetMap through osmdroid (no key).
@@ -42,4 +50,5 @@ Command line:
 - Create an upload key and a release signing config.
 - Write a privacy policy (the app uses location and stores data only on the device).
 - Check the name "Greenhead" with a trademark search before launch.
+- Ask the Overpass API operators about expected traffic, or host your own Overpass instance, before a wide release of Find water.
 - Move the Claude API call behind your own server so the app doesn't need each user's API key.

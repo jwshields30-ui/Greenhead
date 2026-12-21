@@ -143,3 +143,32 @@ class CallCoachTest {
         assertNotNull(s.tips.firstOrNull { "pace" in it })
     }
 }
+
+class WaterFinderTest {
+    private val home = LatLon(38.6, -90.2)
+
+    @Test fun parsesClassifiesAndDedupes() {
+        val body = """{"elements":[
+          {"type":"relation","id":1,"center":{"lat":38.9,"lon":-90.1},"tags":{"name":"Two Rivers National Wildlife Refuge","boundary":"protected_area"}},
+          {"type":"way","id":2,"center":{"lat":38.91,"lon":-90.11},"tags":{"name":"Two Rivers National Wildlife Refuge","leisure":"nature_reserve"}},
+          {"type":"way","id":3,"center":{"lat":38.7,"lon":-90.6},"tags":{"name":"Busch Memorial Conservation Area","boundary":"protected_area"}},
+          {"type":"way","id":4,"center":{"lat":38.62,"lon":-90.25},"tags":{"name":"Forest Park","boundary":"protected_area"}},
+          {"type":"way","id":5,"center":{"lat":38.65,"lon":-90.3},"tags":{"name":"Creve Coeur Lake","natural":"water","water":"lake"}},
+          {"type":"way","id":6,"center":{"lat":45.0,"lon":-90.3},"tags":{"name":"Far Lake","natural":"water","water":"lake"}}
+        ]}"""
+        val places = WaterFinder.parse(body, home)
+        // Wildlife places first by distance, then lakes; the city park and the far lake are dropped.
+        assertEquals(listOf("Two Rivers National Wildlife Refuge", "Busch Memorial Conservation Area", "Creve Coeur Lake"), places.map { it.name })
+        assertEquals(3, places.size)
+        assertEquals(WaterKind.REFUGE, places.first { it.name.startsWith("Two Rivers") }.kind)
+        assertEquals(WaterKind.LAKE, places.last().kind)
+        assertTrue(WaterFinder.query(home).contains("around:72420,38.60000,-90.20000"))
+    }
+
+    @Test fun trend() {
+        assertEquals(CountTrend.FIRST, ScoutTrend.trend(listOf(40)))
+        assertEquals(CountTrend.UP, ScoutTrend.trend(listOf(200, 120)))
+        assertEquals(CountTrend.DOWN, ScoutTrend.trend(listOf(50, 120)))
+        assertEquals(CountTrend.STEADY, ScoutTrend.trend(listOf(110, 120)))
+    }
+}

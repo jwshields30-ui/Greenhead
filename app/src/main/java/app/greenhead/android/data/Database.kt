@@ -1,6 +1,7 @@
 package app.greenhead.android.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -139,6 +140,24 @@ interface FallMarkDao {
     @Query("DELETE FROM fall_marks WHERE id = :id") suspend fun delete(id: Long)
 }
 
+/** A scouting count: how many birds were using a spot, for tracking trends over days. */
+@Entity(tableName = "scout_counts")
+data class ScoutCount(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val spotId: Long,
+    val count: Int,
+    val notes: String = "",
+    val takenAt: Long,
+)
+
+@Dao
+interface ScoutDao {
+    @Query("SELECT * FROM scout_counts ORDER BY takenAt DESC") fun all(): Flow<List<ScoutCount>>
+    @Insert suspend fun insert(c: ScoutCount): Long
+    @Query("DELETE FROM scout_counts WHERE id = :id") suspend fun delete(id: Long)
+    @Query("DELETE FROM scout_counts WHERE spotId = :spotId") suspend fun deleteForSpot(spotId: Long)
+}
+
 @Dao
 interface WeatherDao {
     @Query("SELECT * FROM weather_cache WHERE `key` = :key") suspend fun get(key: String): WeatherCache?
@@ -146,9 +165,11 @@ interface WeatherDao {
 }
 
 @Database(
-    entities = [Spot::class, Hunt::class, Harvest::class, FallMark::class, WeatherCache::class],
-    version = 1,
+    entities = [Spot::class, Hunt::class, Harvest::class, FallMark::class, WeatherCache::class, ScoutCount::class],
+    version = 2,
     exportSchema = true,
+    // Version 2 only adds the scout_counts table, so Room can migrate it automatically and keep everyone's data.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Converters::class)
 abstract class GreenheadDatabase : RoomDatabase() {
@@ -157,6 +178,7 @@ abstract class GreenheadDatabase : RoomDatabase() {
     abstract fun harvests(): HarvestDao
     abstract fun fallMarks(): FallMarkDao
     abstract fun weather(): WeatherDao
+    abstract fun scouting(): ScoutDao
 
     companion object {
         fun create(context: Context) =

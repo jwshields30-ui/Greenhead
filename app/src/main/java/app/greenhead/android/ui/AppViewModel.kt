@@ -7,6 +7,7 @@ import app.greenhead.android.GreenheadApp
 import app.greenhead.android.data.FallMark
 import app.greenhead.android.data.Harvest
 import app.greenhead.android.data.Hunt
+import app.greenhead.android.data.ScoutCount
 import app.greenhead.android.data.Spot
 import app.greenhead.android.data.Tally
 import app.greenhead.android.data.tally
@@ -52,6 +53,13 @@ sealed interface MigrationState {
     data class Failed(val message: String) : MigrationState
 }
 
+sealed interface WaterState {
+    data object Idle : WaterState
+    data object Loading : WaterState
+    data class Ready(val places: List<app.greenhead.core.WaterPlace>, val fetchedAt: Long, val fromCache: Boolean) : WaterState
+    data class Failed(val message: String) : WaterState
+}
+
 /** Per-spot inputs for the morning planner. */
 data class PlannerInputs(val driveMin: Int = 30, val walkMin: Int = 10, val decoys: Int = 24)
 
@@ -67,6 +75,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val fallMarks: StateFlow<List<FallMark>> = activeHunt
         .flatMapLatest { db.fallMarks().forHunt(it?.id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val scoutCounts: StateFlow<List<ScoutCount>> = db.scouting().all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun logCount(spotId: Long, count: Int, notes: String) = viewModelScope.launch {
+        db.scouting().insert(ScoutCount(spotId = spotId, count = count, notes = notes, takenAt = System.currentTimeMillis()))
+    }
+
+    fun deleteCount(id: Long) = viewModelScope.launch { db.scouting().delete(id) }
 
     private val _selectedSpotId = MutableStateFlow<Long?>(null)
     val selectedSpotId = _selectedSpotId.asStateFlow()
@@ -125,6 +141,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _pushAlert.value = PushAlerts.settings(app)
     }
 
+    private val _water = MutableStateFlow<WaterState>(WaterState.Idle)
+    val water = _water.asStateFlow()
+
+    fun findWater(center: LatLon, force: Boolean = false) = viewModelScope.launch {
+        _water.value = WaterState.Loading
+        _water.value = try {
+            val r = app.weather.water(center, maxAgeMs = if (force) 0 else 7 * 24 * 60 * 60 * 1000L)
+            WaterState.Ready(r.places, r.fetchedAt, r.fromCache)
+        } catch (e: Exception) {
+            WaterState.Failed(e.message ?: "Couldn't search for water")
+        }
+    }
+
     private val plannerPrefs = app.getSharedPreferences("planner", android.content.Context.MODE_PRIVATE)
 
     fun plannerInputs(spotId: Long) = PlannerInputs(
@@ -145,6 +174,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteSpot(id: Long) = viewModelScope.launch {
         db.spots().delete(id)
+        db.scouting().deleteForSpot(id)
         if (_selectedSpotId.value == id) _selectedSpotId.value = null
     }
 
