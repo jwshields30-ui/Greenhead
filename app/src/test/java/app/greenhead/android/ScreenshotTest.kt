@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -136,7 +137,7 @@ class ScreenshotTest {
             compose.waitUntil(5_000) { compose.onAllNodesWithText("Mallard", substring = true).fetchSemanticsNodes().isNotEmpty() }
             compose.onRoot().captureRoboImage("screens/6_game_bag.png")
 
-            compose.onNodeWithText("Bird ID").performClick()
+            compose.onNodeWithText("Tools").performClick()
             compose.waitForIdle()
             compose.onRoot().captureRoboImage("screens/7_photo_id.png")
             compose.onNodeWithText("Species").performClick()
@@ -145,6 +146,20 @@ class ScreenshotTest {
             compose.onNodeWithText("Gadwall").performClick()
             compose.waitUntil(15_000) { compose.onAllNodesWithText("Don't confuse with").fetchSemanticsNodes().isNotEmpty() }
             compose.onRoot().captureRoboImage("screens/8b_species_detail.png")
+            compose.onNodeWithText("Spread").performClick()
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("screens/11_spread_studio.png")
+            compose.onNodeWithText("Diver hook").performClick()
+            compose.onNodeWithContentDescription("More Divers").performClick()
+            compose.onNodeWithContentDescription("More Divers").performClick()
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("screens/11b_spread_diver.png")
+            compose.onNodeWithText("Shot lab").performClick()
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("screens/12_shot_lab.png")
+            compose.onNodeWithText("Calls").performClick()
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("screens/13_call_coach.png")
             compose.onNodeWithText("Regs").performClick()
             compose.onRoot().captureRoboImage("screens/10_regs.png")
         }

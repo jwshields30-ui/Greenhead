@@ -11,7 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backpack
-import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.WbTwilight
@@ -45,7 +45,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
     SPOTS("spots", "Spots", Icons.Filled.Place),
     HUNT("hunt", "Hunt", Icons.Filled.Timer),
     BAG("bag", "Game bag", Icons.Filled.Backpack),
-    LEARN("learn", "Bird ID", Icons.Filled.CameraAlt),
+    LEARN("learn", "Tools", Icons.Filled.Handyman),
 }
 
 class MainActivity : ComponentActivity() {

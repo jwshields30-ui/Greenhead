@@ -2,27 +2,33 @@ package app.greenhead.android.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** Bird ID tab: photo identification, the species guide, and regulations basics. */
+/** Field tools tab, in this order. Index 0 (Photo ID) is opened from the Hunt screen. */
+val toolTabs = listOf("Photo ID", "Species", "Spread", "Shot lab", "Calls", "Regs")
+
 @Composable
 fun LearnScreen(vm: AppViewModel) {
     val tab by vm.learnTab.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = tab) {
-            listOf("Photo ID", "Species", "Regs").forEachIndexed { i, t ->
+        PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+            toolTabs.forEachIndexed { i, t ->
                 Tab(selected = tab == i, onClick = { vm.setLearnTab(i) }, text = { Text(t) })
             }
         }
-        when (tab) {
-            0 -> PhotoIdScreen(vm)
-            1 -> SpeciesGuideScreen(vm)
+        when (toolTabs.getOrNull(tab)) {
+            "Photo ID" -> PhotoIdScreen(vm)
+            "Species" -> SpeciesGuideScreen(vm)
+            "Spread" -> SpreadStudioScreen()
+            "Shot lab" -> ShotLabScreen()
+            "Calls" -> CallCoachScreen()
             else -> RegsScreen()
         }
     }
